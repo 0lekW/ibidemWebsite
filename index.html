@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en" data-theme="eink" data-front="editor">
+<html lang="en" data-theme="eink">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>therefore</title>
-<meta name="description" content="therefore is a native text editor written in Rust and configured in Lua.">
+<title>ibidem</title>
+<meta name="description" content="ibidem is a snappy, native git GUI - GPU-rendered, configured in Lua, and not an Electron app.">
+<link rel="icon" type="image/png" href="assets/icon.png">
 <style>
   @font-face {
     font-family:"JetBrains Mono";
@@ -40,15 +41,14 @@
   }
 
   header { flex:none; display:flex; align-items:center; justify-content:space-between; padding:20px 0 0; }
-  .brand { display:flex; align-items:baseline; gap:.5rem; text-decoration:none; color:inherit; }
-  .brand .sym { color:var(--dim); letter-spacing:.15em; }
+  .brand { display:flex; align-items:center; gap:.5rem; text-decoration:none; color:inherit; }
   .brand .name { font-size:1.05rem; }
-  .toggle {
-    background:none; border:1px solid var(--border); color:var(--dim);
-    font-family:inherit; font-size:.72rem; letter-spacing:.05em;
-    padding:.3rem .55rem; border-radius:3px; cursor:pointer;
+  /* The small logo is a white alpha mask, tinted to the theme like in the app. */
+  .brand .logo {
+    display:inline-block; width:calc(9px * 124 / 38); height:9px; background:var(--dim);
+    -webkit-mask:url("assets/logo.png") center / contain no-repeat;
+            mask:url("assets/logo.png") center / contain no-repeat;
   }
-  .toggle:hover { color:var(--fg); border-color:var(--dim); }
   .hgroup { display:flex; align-items:center; gap:1.1rem; }
   .hgroup a.docslink {
     color:var(--dim); text-decoration:none; font-size:.82rem; letter-spacing:.05em;
@@ -56,15 +56,37 @@
   }
   .hgroup a.docslink:hover { color:var(--fg); border-bottom-color:var(--fg); }
 
-  .head { flex:none; }
-  h1 { font-weight:600; font-size:2rem; margin:16px 0 .5rem; letter-spacing:-.01em; }
-  h1 .sym { color:var(--dim); font-weight:400; }
-  .intro { font-size:1.02rem; line-height:1.55; margin:0; }
+  /* The big logo: the app's three dots, pulsing in turn like a loading
+     indicator. Same geometry as assets/logo.png. */
+  /* Under the header: the logo block, the screenshot and the closing line,
+     with equal flexible spacers around and between them, so spare height is
+     shared out evenly instead of pooling in one place. */
+  main { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  main > .sp { flex:1 1 0; min-height:28px; }
+  .hero { flex:none; }
 
-  /* Per-OS downloads, between the title block and the screenshot. */
+  h1 { flex:none; margin:0; display:flex; justify-content:center; line-height:0; }
+  .dots { width:132px; height:auto; overflow:visible; fill:var(--fg); }
+  .dots circle {
+    transform-box:fill-box; transform-origin:center;
+    animation:pulse 1.4s ease-in-out infinite;
+  }
+  .dots circle:nth-child(2) { animation-delay:.16s; }
+  .dots circle:nth-child(3) { animation-delay:.32s; }
+  @keyframes pulse {
+    0%, 60%, 100% { transform:translateY(0);    opacity:.3; }
+    30%           { transform:translateY(-28%); opacity:1; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .dots circle { animation:none; opacity:1; }
+  }
+
+  .intro { flex:none; margin:22px 0 0; text-align:center; font-size:1.02rem; line-height:1.55; }
+
+  /* Per-OS downloads, under the description. */
   .downloads {
-    flex:none; display:flex; align-items:center; flex-wrap:wrap;
-    gap:.4rem 1.5rem; margin:20px 0 0;
+    flex:none; display:flex; align-items:center; justify-content:center; flex-wrap:wrap;
+    gap:.4rem 1.5rem; margin:18px 0 0;
   }
   .downloads .label {
     color:var(--dim); font-size:.78rem; letter-spacing:.09em; text-transform:uppercase;
@@ -98,68 +120,23 @@
   }
   .downloads .dl.soon:hover .tip { opacity:1; transform:translateX(-50%) translateY(0); }
 
-  /* The card stack. Click (or arrow keys) brings the back card to the front.
-     The stage takes the image's aspect ratio so it hugs the image with no
-     dead space; the leftover height stays as plain background around it. */
-  .stagearea {
-    flex:1 1 0; min-height:0; margin:14px 0 10px;
-    display:flex; align-items:center; justify-content:center;
-  }
-  .stage {
-    position:relative; cursor:pointer; outline:none;
-    max-width:100%; max-height:100%;   /* exact size set by JS to hug the image */
-  }
-  .card {
-    position:absolute; inset:0;
-    transition:transform .5s cubic-bezier(.2,.75,.2,1), opacity .4s ease, filter .4s ease;
-    will-change:transform;
-  }
-  .card img {
-    display:none; width:100%; height:100%; object-fit:contain;
+  /* The screenshot is capped to what's left of the screen after the header,
+     logo, description, downloads and footer line, so the page never scrolls. */
+  .shot { flex:none; display:flex; justify-content:center; }
+  .shot img {
+    display:block; max-width:100%; max-height:calc(100vh - 350px); min-height:180px;
     border:1px solid var(--border); border-radius:6px;
     box-shadow:0 14px 40px var(--shadow);
   }
-  :root[data-theme="eink"]  .card img.t-eink,
-  :root[data-theme="space"] .card img.t-space { display:block; }
 
-  .badge {
-    position:absolute; top:10px; left:12px;
-    font-size:.72rem; letter-spacing:.06em;
-    color:var(--fg); background:var(--panel);
-    border:1px solid var(--border); border-radius:3px;
-    padding:.12rem .5rem; opacity:.9;
-  }
+  .closing { flex:none; margin:0; color:var(--dim); font-size:1rem; text-align:center; }
 
-  /* Front card: centered, on top. Back card: nudged out behind, dimmed. */
-  :root[data-front="editor"] .card[data-view="editor"],
-  :root[data-front="git"]    .card[data-view="git"] {
-    transform:translate(0,0) rotate(0) scale(1); z-index:2;
-  }
-  :root[data-front="editor"] .card[data-view="git"],
-  :root[data-front="git"]    .card[data-view="editor"] {
-    transform:translate(34px,34px) rotate(1.8deg) scale(.98);
-    z-index:1; opacity:.55; filter:saturate(.85);
-  }
-  /* Only the front card's badge stays fully lit. */
-  :root[data-front="editor"] .card[data-view="git"] .badge,
-  :root[data-front="git"]    .card[data-view="editor"] .badge { opacity:.75; }
-
-  .hint { flex:none; margin:0 0 8px; color:var(--dim); font-size:.82rem; }
-  .closing { flex:none; margin:0 0 72px; color:var(--dim); font-size:1rem; }
-
-  /* Narrow screens: drop the stack trick, show both stacked and scroll. */
+  /* Narrow screens: let the page scroll and the image take the full width. */
   @media (max-width:760px) {
     html, body { height:auto; }
-    .wrap { height:auto; }
-    .stagearea { display:block; flex:none; margin:22px 0 0; }
-    .stage { position:static; height:auto; aspect-ratio:auto; max-width:none; cursor:default; }
-    .card { position:static; transform:none!important;
-            opacity:1!important; filter:none!important; margin-bottom:18px; }
-    .card img { width:100%; height:auto; }
-    .badge { top:8px; left:10px; }
-    .hint { display:none; }
-    h1 { font-size:1.8rem; }
-    .closing { margin:26px 0 50px; }
+    .wrap { height:auto; min-height:100vh; }
+    .shot img { width:100%; height:auto; max-height:none; min-height:0; }
+    .dots { width:104px; }
   }
 </style>
 </head>
@@ -167,22 +144,29 @@
   <div class="wrap">
 
     <header>
-      <a class="brand" href="/"><span class="sym">&#8756;</span><span class="name">therefore</span></a>
+      <a class="brand" href="/"><span class="logo" aria-hidden="true"></span><span class="name">ibidem</span></a>
       <div class="hgroup">
         <a class="docslink" href="docs.html">docs</a>
       </div>
     </header>
 
-    <div class="head">
-      <h1>therefore <span class="sym">&#8756;</span></h1>
-      <p class="intro">A text editor with version control built in. Native, written in Rust, configured in Lua.<br>
-      Runs on Windows, macOS and Linux.</p>
-    </div>
+    <main>
+    <div class="sp"></div>
+
+    <div class="hero">
+    <h1>
+      <svg class="dots" viewBox="0 0 124 38" role="img" aria-label="ibidem">
+        <circle cx="19" cy="19" r="16"/><circle cx="62" cy="19" r="16"/><circle cx="105" cy="19" r="16"/>
+      </svg>
+    </h1>
+
+    <p class="intro">A snappy, native git GUI. GPU-rendered, configured in Lua, and not an Electron app.<br>
+    Runs on Windows, macOS and Linux.</p>
 
     <div class="downloads">
       <span class="label">download</span>
 
-      <a class="dl" href="downloads/therefore-3.2.0-windows-x64-setup.exe" download data-os="windows">
+      <a class="dl" href="downloads/ibidem-4.0.0-windows-x64-setup.exe" download data-os="windows">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
           <rect x="2" y="2" width="9" height="9"/><rect x="13" y="2" width="9" height="9"/>
           <rect x="2" y="13" width="9" height="9"/><rect x="13" y="13" width="9" height="9"/>
@@ -208,71 +192,30 @@
         <span class="tip">Coming Soon!</span>
       </span>
     </div>
-
-    <div class="stagearea">
-      <div class="stage" id="stage" tabindex="0" role="button" aria-label="Switch screenshot">
-        <div class="card" data-view="git">
-          <img class="t-eink"  src="assets/shots/eink_git.png"  alt="The therefore git window.">
-          <img class="t-space" src="assets/shots/space_git.png" alt="The therefore git window.">
-          <span class="badge">git</span>
-        </div>
-        <div class="card" data-view="editor">
-          <img class="t-eink"  src="assets/shots/eink_editor.png"  alt="The therefore editor.">
-          <img class="t-space" src="assets/shots/space_editor.png" alt="The therefore editor.">
-          <span class="badge">editor</span>
-        </div>
-      </div>
     </div>
 
-    <p class="hint" id="hint">click the stack to see the git window</p>
+    <div class="sp"></div>
+
+    <div class="shot">
+      <img src="assets/shots/space_history.png" alt="The ibidem window: history with its branch graph.">
+    </div>
+
+    <div class="sp"></div>
+
     <p class="closing">Nothing else to explain. Designed to work.</p>
+
+    <div class="sp"></div>
+    </main>
 
   </div>
 
 <script>
+  // Theme: honour a saved choice, else follow the OS.
   (function () {
-    var root = document.documentElement;
-
-    // Theme: honour a saved choice, else follow the OS.
     var saved = null;
-    try { saved = localStorage.getItem("therefore-theme"); } catch (e) {}
+    try { saved = localStorage.getItem("ibidem-theme"); } catch (e) {}
     if (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) saved = "space";
-    if (saved) root.setAttribute("data-theme", saved);
-
-    // Card stack
-    var hint = document.getElementById("hint"), stage = document.getElementById("stage");
-    function flip() {
-      var next = root.getAttribute("data-front") === "editor" ? "git" : "editor";
-      root.setAttribute("data-front", next);
-      hint.textContent = next === "editor" ? "click the stack to see the git window"
-                                           : "click the stack to see the editor";
-    }
-    stage.addEventListener("click", flip);
-    stage.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " " || e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault(); flip();
-      }
-    });
-
-    // Size the stage to the largest image-shaped box that fits the space it's
-    // given, so the card hugs the screenshot with no dead area around it.
-    var area = document.querySelector(".stagearea"), AR = 3838 / 2098;
-    function sizeStage() {
-      if (window.matchMedia("(max-width:760px)").matches) { stage.style.width = ""; stage.style.height = ""; return; }
-      // Leave room for the back card's 34px down-nudge (centred, so both
-      // sides) so it can't poke into the text below on short screens.
-      var w = area.clientWidth, h = area.clientHeight - 72;
-      if (!w || h <= 0) return;
-      var sw = Math.min(w, h * AR);
-      stage.style.width = Math.round(sw) + "px";
-      stage.style.height = Math.round(sw / AR) + "px";
-    }
-    sizeStage();
-    window.addEventListener("resize", sizeStage);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeStage);
-    document.querySelectorAll(".card img").forEach(function (im) {
-      if (!im.complete) im.addEventListener("load", sizeStage, { once: true });
-    });
+    if (saved) document.documentElement.setAttribute("data-theme", saved);
   })();
 </script>
 </body>
